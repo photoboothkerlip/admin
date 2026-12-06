@@ -1756,7 +1756,7 @@ function buildBookingSummaryPDF(b){
   doc.autoTable({ startY:y, theme:'grid', headStyles:{fillColor:[28,24,21],textColor:[239,228,196],fontSize:9},
     styles:{fontSize:9,cellPadding:3}, margin:{left:16,right:16},
     head:[['Item','Detail']],
-    body:[['Package', b.pakej||'—'],['Photobooth Sets', Math.max(1, Math.floor(num(b.photoboothSets)||1))],['Package Description', packageDescriptionLabels(b).join('\n')||'None'],['Included Free Items', packageBenefitLabels(b).join(', ')||'None'],['Backdrop', b.backdrop||'—'],['Pakej Tambahan', b.pakejTambahan||'N/A'],['Pakej Tambahan Price', rm(b.pakejTambahanPrice)],
+    body:[['Package', b.pakej||'—'],['Photobooth Sets', Math.max(1, Math.floor(num(b.photoboothSets)||1))],['Package Description', quotationFeatureList(b).join('\n')||'None'],['Backdrop', b.backdrop||'—'],['Pakej Tambahan', b.pakejTambahan||'N/A'],['Pakej Tambahan Price', rm(b.pakejTambahanPrice)],
       ['Transportation Charges', rm(b.transportCharges)]],
   });
   y = doc.lastAutoTable.finalY + 8;
@@ -3158,8 +3158,7 @@ function renderFormModal(){
   }
 
   if(type==='booking' || type==='quotation'){
-    const benefitText = packageBenefitLabels(data);
-    extra += `<fieldset class="field" style="grid-column:1/-1"><legend class="label">Package Description</legend><div id="package-description-items" style="display:grid;gap:6px"></div></fieldset><div class="field" style="grid-column:1/-1"><span class="label">Auto Free Items</span><div class="input" id="auto-free-items" style="height:auto;min-height:44px;background:var(--surface);font-weight:700;line-height:1.55">${benefitText.length ? benefitText.map((item,index)=>`${index+1}. ${esc(item)}`).join('<br>') : 'NO AUTO FREE ITEM FOR THIS PACKAGE'}</div><div style="font-size:11px;color:var(--muted);margin-top:5px">Rule: Photobooth and Combo bookings of 4 hours and above receive free keychains. For quotations, select 100 to 1,000 pcs from the Free Keychain Quantity list. Wedding Photobooth also receives a free guest book. 360 Spinbooth-only receives no automatic free item.</div></div>`;
+    extra += `<fieldset class="field" style="grid-column:1/-1"><legend class="label">Package Description</legend><div id="package-description-items" style="display:grid;gap:6px"></div><div id="auto-free-items" style="display:grid;gap:6px"></div></fieldset>`;
   }
 
   return `<div class="modal-bg" id="modal-bg">
@@ -3346,10 +3345,10 @@ function attachGlobalEvents(){
   const description = $('package-description-items');
   if(packageTypeSelect && packageHoursSelect && packageNameInput && State.formModal && (State.formModal.type === 'booking' || State.formModal.type === 'quotation')){
     const refreshBenefits = () => {
-      const preview = {...State.formModal.data, packageType:packageTypeSelect.value, packageHours:packageHoursSelect.value, photoboothSets:photoboothSetsInput ? photoboothSetsInput.value : 1, freeKeychainQty:freeKeychainQtyInput ? freeKeychainQtyInput.value : State.formModal.data.freeKeychainQty};
-      const labels = packageBenefitLabels(preview);
-      if(autoFreeItems) autoFreeItems.innerHTML = labels.length ? labels.map((item,index)=>`${index+1}. ${esc(item)}`).join('<br>') : 'NO AUTO FREE ITEM FOR THIS PACKAGE';
-
+      const preview = {...State.formModal.data, jenisEvent:$('ff-jenisEvent')?.value ?? State.formModal.data.jenisEvent, packageType:packageTypeSelect.value, packageHours:packageHoursSelect.value, photoboothSets:photoboothSetsInput ? photoboothSetsInput.value : 1, freeKeychainQty:freeKeychainQtyInput ? freeKeychainQtyInput.value : State.formModal.data.freeKeychainQty};
+      autoFreeItems.innerHTML = packageBenefitLabels(preview).map(label =>
+        '<label><input type="checkbox" checked disabled> ' + esc(label) + ' <small>(Automatic)</small></label>'
+      ).join('');
     };
     const refreshPackageName = () => {
       const validHours = packageHoursOptionsFor(packageTypeSelect.value);
@@ -3379,6 +3378,7 @@ function attachGlobalEvents(){
     packageHoursSelect.onchange = refreshPackageName;
     if(photoboothSetsInput) photoboothSetsInput.oninput = refreshBenefits;
     if(freeKeychainQtyInput) freeKeychainQtyInput.onchange = refreshBenefits;
+    $('ff-jenisEvent')?.addEventListener('change', refreshBenefits);
     refreshPackageName();
   }
 
