@@ -1519,7 +1519,7 @@ function buildQuotationPDFLegacy(q){
   doc.setTextColor(...black);
   doc.setFont('helvetica','bold');
   doc.setFontSize(8.4);
-  doc.text((company.bankName || 'CIMB BANK BERHAD').toUpperCase(),22,bankY);
+  doc.text('Bank Name : ' + (company.bankName || 'CIMB BANK BERHAD').toUpperCase(),22,bankY);
   doc.setFont('helvetica','normal');
   doc.setFontSize(8.0);
   doc.text((company.accountName || company.businessName || 'KERLIP STUDIO ENTERPRISE').toUpperCase(),22,bankY+10);
@@ -1619,7 +1619,7 @@ function buildQuotationPDFEditorialLegacy(q){
 
   y=sectionTitle('Payment & confirmation',251);
   label('Bank details',18,y+10);
-  value(upper(company.bankName||'CIMB BANK BERHAD'),18,y+16,72,{bold:true,size:8});
+  value('Bank Name : ' + upper(company.bankName||'CIMB BANK BERHAD'),18,y+16,72,{bold:true,size:8});
   value(upper(company.accountName||company.businessName||'KERLIP STUDIO ENTERPRISE'),18,y+22,72,{size:7});
   value(safe(company.accountNo,'8605915158'),18,y+28,72,{bold:true,size:8});
   label('Terms',109,y+10);
@@ -1631,6 +1631,28 @@ function buildQuotationPDFEditorialLegacy(q){
   doc.text('Thank you for choosing Kerlip Photobooth.',14,295);
   doc.text('Computer generated • No signature required',196,295,{align:'right'});
   return doc;
+}
+
+function drawPaymentDetails(doc, company, reference, labelX, y){
+  doc.setFontSize(7.9);
+  const valueX = labelX + 27;
+  doc.setFont('helvetica','bold');
+  const accountName = doc.splitTextToSize(
+    company.accountName || company.businessName || 'KERLIP STUDIO ENTERPRISE', 45
+  ).slice(0,2);
+  const rows = [
+    ['Bank Name', company.bankName || 'CIMB BANK BERHAD', 0],
+    ['Account Name', accountName, 6],
+    ['Account No', company.accountNo || '8605915158', 17],
+    ['Reference', reference, 23]
+  ];
+  for(const [label, value, offset] of rows){
+    doc.setFont('helvetica','normal');
+    doc.text(label, labelX, y + offset);
+    doc.text(':', labelX + 21, y + offset);
+    doc.setFont('helvetica','bold');
+    doc.text(value, valueX, y + offset);
+  }
 }
 
 function buildQuotationPDF(q){
@@ -1725,10 +1747,7 @@ function buildQuotationPDF(q){
   doc.setFillColor(...soft);doc.roundedRect(left,y,86,bottomBoxH,2.5,2.5,'F');doc.roundedRect(110,y,86,bottomBoxH,2.5,2.5,'F');
   doc.setDrawColor(...line);doc.roundedRect(left,y,86,bottomBoxH,2.5,2.5,'S');doc.roundedRect(110,y,86,bottomBoxH,2.5,2.5,'S');
   section('Payment Details',left+4,y+7,76);section('Terms & Conditions',114,y+7,76);
-  let py=y+16;doc.setFontSize(7.9);doc.setFont('helvetica','bold');doc.text(company.bankName||'CIMB BANK BERHAD',left+4,py);py+=6;
-  doc.setFont('helvetica','normal');doc.text('Account Name:',left+4,py);doc.setFont('helvetica','bold');doc.text(split(company.accountName||company.businessName||'KERLIP STUDIO ENTERPRISE',45).slice(0,2),left+31,py);py+=11;
-  doc.setFont('helvetica','normal');doc.text('Account No:',left+4,py);doc.setFont('helvetica','bold');doc.text(company.accountNo||'8605915158',left+31,py);py+=6;
-  doc.setFont('helvetica','normal');doc.text('Reference:',left+4,py);doc.setFont('helvetica','bold');doc.text(quoteNo,left+31,py);
+  drawPaymentDetails(doc, company, quoteNo, left+4, y+16);
   const terms=['• Deposit required to confirm booking.','• Full payment before event.','• Artwork approval 3 days before event.','• Overtime is chargeable.','• Prices quoted in MYR.'];
   doc.setFont('helvetica','normal');doc.setFontSize(7.7);doc.text(terms,114,y+16,{lineHeightFactor:1.15});
   doc.setFont('helvetica','italic');doc.setFontSize(8);doc.text('This quotation is computer generated and does not require a signature.',105,283,{align:'center'});
@@ -2018,26 +2037,8 @@ function buildInvoicePDF(b){
   sectionTitle('Payment Details', left+4, y+7, 76);
   sectionTitle('Terms & Conditions', 114, y+7, 76);
 
-  let py = y + 16;
-  doc.setFontSize(7.9);
   doc.setTextColor(...text);
-  doc.setFont('helvetica','bold');
-  doc.text(company.bankName || 'CIMB BANK BERHAD', left+4, py);
-  py += 6;
-  doc.setFont('helvetica','normal');
-  doc.text('Account Name:', left+4, py);
-  doc.setFont('helvetica','bold');
-  doc.text(split(company.accountName || company.businessName || 'KERLIP STUDIO ENTERPRISE', 45).slice(0,2), left+31, py);
-  py += 11;
-  doc.setFont('helvetica','normal');
-  doc.text('Account No:', left+4, py);
-  doc.setFont('helvetica','bold');
-  doc.text(company.accountNo || '8605915158', left+31, py);
-  py += 6;
-  doc.setFont('helvetica','normal');
-  doc.text('Reference:', left+4, py);
-  doc.setFont('helvetica','bold');
-  doc.text(docNo, left+31, py);
+  drawPaymentDetails(doc, company, docNo, left+4, y+16);
 
   const terms = [
     '• Full payment before event.',
