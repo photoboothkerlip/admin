@@ -1141,7 +1141,7 @@ function numberedDescriptionTableHTML(items=[]){
   const rows = items.map((item,index)=>`<tr><td style="width:56px;text-align:center;font-weight:800;padding:8px;border-bottom:1px solid var(--line)">${index+1}</td><td style="padding:8px;border-bottom:1px solid var(--line)">${esc(item)}</td></tr>`).join('');
   return `<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="width:56px;text-align:center;padding:8px;background:var(--surface);border-bottom:1px solid var(--line)">No.</th><th style="text-align:left;padding:8px;background:var(--surface);border-bottom:1px solid var(--line)">Description</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
-function quotationFeatureList(q={}){
+function packageDescriptionOptions(q={}){
   const type = String(q.packageType || q.pakej || 'PHOTOBOOTH').toUpperCase();
   let base;
   if(type.includes('360') && !type.includes('COMBO')){
@@ -1149,9 +1149,16 @@ function quotationFeatureList(q={}){
   } else if(type.includes('COMBO')){
     base = ['Photobooth + 360 Spinbooth Combo','Unlimited Instant Prints','Unlimited 360 Videos','Premium Fabric Backdrop','Sharing Station','Professional Lighting','Event Crew & Assistants','Setup & Dismantle','Digital Soft Copy'];
   } else {
-    base = ['Premium Photobooth Service','Unlimited Instant Prints','Custom Artwork Design',q.backdrop || 'Premium Fabric Backdrop','Professional Lighting','Event Crew & Assistants','Setup & Dismantle','Digital Soft Copy (All Photos)'];
+    base = ['Premium Photobooth Service','Unlimited Instant Prints','Custom Artwork Design','Premium Fabric Backdrop','Professional Lighting','Event Crew & Assistants','Setup & Dismantle','Digital Soft Copy (All Photos)'];
   }
-  return [...base, ...packageBenefitLabels(q)];
+  return base;
+}
+function packageDescriptionLabels(record){
+  const selected = Array.isArray(record.packageDescriptionItems) ? record.packageDescriptionItems : packageDescriptionOptions(record);
+  return selected.map(label => label === 'Premium Fabric Backdrop' ? record.backdrop || label : label);
+}
+function quotationFeatureList(q={}){
+  return [...packageDescriptionLabels(q), ...packageBenefitLabels(q)];
 }
 
 
@@ -1687,11 +1694,7 @@ function buildQuotationPDF(q){
   // Keep automatic freebies visible in the quotation even when the package
   // has more features than the six-row PDF limit.
   const benefitLabels=packageBenefitLabels(q);
-  const baseFeatureLabels=quotationFeatureList(q).filter(label=>!benefitLabels.includes(label));
-  const visibleFeatureLabels=[
-    ...baseFeatureLabels.slice(0,Math.max(0,6-benefitLabels.length)),
-    ...benefitLabels
-  ].slice(0,6);
+  const visibleFeatureLabels = quotationFeatureList(q);
   visibleFeatureLabels.forEach(label=>rows.push([String(no++),short(label,64),'1','Included','RM0.00']));
   doc.autoTable({
     startY:y,margin:{left,right:14},theme:'grid',pageBreak:'avoid',rowPageBreak:'avoid',
@@ -1753,7 +1756,7 @@ function buildBookingSummaryPDF(b){
   doc.autoTable({ startY:y, theme:'grid', headStyles:{fillColor:[28,24,21],textColor:[239,228,196],fontSize:9},
     styles:{fontSize:9,cellPadding:3}, margin:{left:16,right:16},
     head:[['Item','Detail']],
-    body:[['Package', b.pakej||'—'],['Photobooth Sets', Math.max(1, Math.floor(num(b.photoboothSets)||1))],['Included Free Items', packageBenefitLabels(b).join(', ')||'None'],['Backdrop', b.backdrop||'—'],['Pakej Tambahan', b.pakejTambahan||'N/A'],['Pakej Tambahan Price', rm(b.pakejTambahanPrice)],
+    body:[['Package', b.pakej||'—'],['Photobooth Sets', Math.max(1, Math.floor(num(b.photoboothSets)||1))],['Package Description', packageDescriptionLabels(b).join('\n')||'None'],['Included Free Items', packageBenefitLabels(b).join(', ')||'None'],['Backdrop', b.backdrop||'—'],['Pakej Tambahan', b.pakejTambahan||'N/A'],['Pakej Tambahan Price', rm(b.pakejTambahanPrice)],
       ['Transportation Charges', rm(b.transportCharges)]],
   });
   y = doc.lastAutoTable.finalY + 8;
@@ -3156,9 +3159,7 @@ function renderFormModal(){
 
   if(type==='booking' || type==='quotation'){
     const benefitText = packageBenefitLabels(data);
-    const descriptionItems = quotationFeatureList(data);
-    const descriptionMarkup = type==='quotation' ? numberedDescriptionTableHTML(descriptionItems) : descriptionItems.map((item,index)=>`${index+1}. ${esc(item)}`).join('<br>');
-    extra += `<div class="field" style="grid-column:1/-1"><span class="label">Package Description</span><div class="input" id="numbered-package-description" style="height:auto;min-height:44px;${type==='quotation'?'padding:0;overflow:hidden;':'font-weight:700;line-height:1.55;'}background:var(--surface)">${descriptionMarkup}</div></div><div class="field" style="grid-column:1/-1"><span class="label">Auto Free Items</span><div class="input" id="auto-free-items" style="height:auto;min-height:44px;background:var(--surface);font-weight:700;line-height:1.55">${benefitText.length ? benefitText.map((item,index)=>`${index+1}. ${esc(item)}`).join('<br>') : 'NO AUTO FREE ITEM FOR THIS PACKAGE'}</div><div style="font-size:11px;color:var(--muted);margin-top:5px">Rule: Photobooth and Combo bookings of 4 hours and above receive free keychains. For quotations, select 100 to 1,000 pcs from the Free Keychain Quantity list. Wedding Photobooth also receives a free guest book. 360 Spinbooth-only receives no automatic free item.</div></div>`;
+    extra += `<fieldset class="field" style="grid-column:1/-1"><legend class="label">Package Description</legend><div id="package-description-items" style="display:grid;gap:6px"></div></fieldset><div class="field" style="grid-column:1/-1"><span class="label">Auto Free Items</span><div class="input" id="auto-free-items" style="height:auto;min-height:44px;background:var(--surface);font-weight:700;line-height:1.55">${benefitText.length ? benefitText.map((item,index)=>`${index+1}. ${esc(item)}`).join('<br>') : 'NO AUTO FREE ITEM FOR THIS PACKAGE'}</div><div style="font-size:11px;color:var(--muted);margin-top:5px">Rule: Photobooth and Combo bookings of 4 hours and above receive free keychains. For quotations, select 100 to 1,000 pcs from the Free Keychain Quantity list. Wedding Photobooth also receives a free guest book. 360 Spinbooth-only receives no automatic free item.</div></div>`;
   }
 
   return `<div class="modal-bg" id="modal-bg">
@@ -3300,6 +3301,7 @@ function attachGlobalEvents(){
     const q = State.quotations.find(x=>x.id===el.dataset.convert);
     const nb = { ...emptyBooking(), namaClient:q.namaClient, noHpClient:q.noHpClient, tarikhEvent:q.tarikhEvent, eventEndDate:q.eventEndDate||q.tarikhEvent, eventStartTime:q.eventStartTime||'', eventEndTime:q.eventEndTime||'',
       lokasiEvent:q.lokasiEvent, waktuEvent:eventTimeRange(q), jenisEvent:q.jenisEvent, buyerCompany:q.buyerCompany||'', buyerEmail:q.buyerEmail||'', packageType:q.packageType || 'PHOTOBOOTH', pakej:q.pakej || buildPackageName(q.packageType, q.packageHours), packageHours:q.packageHours || detectPackageHours(q), numberOfDays:Math.max(1,Math.floor(num(q.numberOfDays)||1)), photoboothSets:Math.max(1,Math.floor(num(q.photoboothSets)||1)), freeKeychainQty:String(q.freeKeychainQty||'100'), backdrop:q.backdrop,
+      packageDescriptionItems:q.packageDescriptionItems ?? packageDescriptionOptions(q),
       pakejTambahan:q.addOn||'N/A', pakejTambahanPrice:q.addOnPrice||0, transportCharges:q.transportCharges, jumlahKeseluruhan:quotationGrandTotal(q),
       bayaranDeposit:q.depositRequired, paymentStatus: num(q.depositRequired)>0?'Deposit Paid':'Unpaid',
       bookingStatus:'Pending', quotationRef:q.quotationNumber, _isNew:true };
@@ -3341,16 +3343,13 @@ function attachGlobalEvents(){
   const photoboothSetsInput = $('ff-photoboothSets');
   const freeKeychainQtyInput = $('ff-freeKeychainQty');
   const autoFreeItems = $('auto-free-items');
-  const numberedPackageDescription = $('numbered-package-description');
+  const description = $('package-description-items');
   if(packageTypeSelect && packageHoursSelect && packageNameInput && State.formModal && (State.formModal.type === 'booking' || State.formModal.type === 'quotation')){
     const refreshBenefits = () => {
       const preview = {...State.formModal.data, packageType:packageTypeSelect.value, packageHours:packageHoursSelect.value, photoboothSets:photoboothSetsInput ? photoboothSetsInput.value : 1, freeKeychainQty:freeKeychainQtyInput ? freeKeychainQtyInput.value : State.formModal.data.freeKeychainQty};
       const labels = packageBenefitLabels(preview);
       if(autoFreeItems) autoFreeItems.innerHTML = labels.length ? labels.map((item,index)=>`${index+1}. ${esc(item)}`).join('<br>') : 'NO AUTO FREE ITEM FOR THIS PACKAGE';
-      if(numberedPackageDescription){
-        const descriptions = quotationFeatureList(preview);
-        numberedPackageDescription.innerHTML = State.formModal.type==='quotation' ? numberedDescriptionTableHTML(descriptions) : descriptions.map((item,index)=>`${index+1}. ${esc(item)}`).join('<br>');
-      }
+
     };
     const refreshPackageName = () => {
       const validHours = packageHoursOptionsFor(packageTypeSelect.value);
@@ -3360,7 +3359,23 @@ function attachGlobalEvents(){
       packageNameInput.value = buildPackageName(packageTypeSelect.value, packageHoursSelect.value);
       refreshBenefits();
     };
-    packageTypeSelect.onchange = refreshPackageName;
+    const selections = new Map([[packageTypeSelect.value, State.formModal.data.packageDescriptionItems]]);
+    let displayedType = packageTypeSelect.value;
+    const refreshDescription = () => {
+      displayedType = packageTypeSelect.value;
+      const selected = selections.get(displayedType);
+      const options = packageDescriptionOptions({packageType:displayedType});
+      description.innerHTML = options.map(label =>
+        '<label><input type="checkbox" value="' + esc(label) + '"' +
+        (!Array.isArray(selected) || selected.includes(label) ? ' checked' : '') + '> ' + esc(label) + '</label>'
+      ).join('');
+    };
+    packageTypeSelect.onchange = () => {
+      selections.set(displayedType, checkedPackageDescription());
+      refreshPackageName();
+      refreshDescription();
+    };
+    refreshDescription();
     packageHoursSelect.onchange = refreshPackageName;
     if(photoboothSetsInput) photoboothSetsInput.oninput = refreshBenefits;
     if(freeKeychainQtyInput) freeKeychainQtyInput.onchange = refreshBenefits;
@@ -3551,11 +3566,15 @@ function openForm(type, data){
 }
 function closeForm(){ State.formModal = null; render(); }
 
+function checkedPackageDescription(){
+  return Array.from($('package-description-items').querySelectorAll('input:checked'), input => input.value);
+}
 function submitForm(e){
   e.preventDefault();
   const { type, data } = State.formModal;
   const meta = type==='booking'?BOOKING_FIELDS:type==='quotation'?QUOTATION_FIELDS:type==='staff'?STAFF_FIELDS:type==='staffInfo'?STAFF_INFO_FIELDS:EXPENSE_FIELDS;
   const out = { ...data };
+  if($('package-description-items')) out.packageDescriptionItems = checkedPackageDescription();
   meta.forEach(([key,label,t]) => { const el = $('ff-'+key); if(el) out[key] = normaliseInputValue(key, t, el.value); });
 
   if(type==='booking'){
