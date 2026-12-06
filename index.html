@@ -1160,6 +1160,9 @@ function packageDescriptionLabels(record){
   const selected = Array.isArray(record.packageDescriptionItems) ? record.packageDescriptionItems : packageDescriptionOptions(record);
   return selected.map(label => label === 'Premium Fabric Backdrop' ? record.backdrop || label : label);
 }
+function numberedPackageDescription(record){
+  return quotationFeatureList(record).map((label,index) => `${index+1}. ${label}`).join('\n');
+}
 function quotationFeatureList(q={}){
   return [...packageDescriptionLabels(q), ...packageBenefitLabels(q)];
 }
@@ -1691,14 +1694,10 @@ function buildQuotationPDF(q){
   const rows=[];let no=1;
   const quoteDays=Math.max(1,Math.floor(num(q.numberOfDays)||1));
   const serviceDescription=String(q.eventScheduleDescription||generateEventScheduleDescription(q)||q.pakej||'Premium Photobooth Package').trim();
-  rows.push([String(no++),serviceDescription,`${quoteDays} day${quoteDays===1?'':'s'}`,rmVal(packagePrice/quoteDays),rmVal(packagePrice)]);
+  const packageDescription = [serviceDescription, numberedPackageDescription(q)].filter(Boolean).join('\n\n');
+  rows.push([String(no++),packageDescription,`${quoteDays} day${quoteDays===1?'':'s'}`,rmVal(packagePrice/quoteDays),rmVal(packagePrice)]);
   if(addOnPrice>0||String(q.addOn||'').trim())rows.push([String(no++),short(q.addOn||'Add-On',64),'1',addOnPrice>0?rmVal(addOnPrice):'Included',addOnPrice>0?rmVal(addOnPrice):'RM0.00']);
   if(transport>0)rows.push([String(no++),'Transportation','1',rmVal(transport),rmVal(transport)]);
-  // Keep automatic freebies visible in the quotation even when the package
-  // has more features than the six-row PDF limit.
-  const benefitLabels=packageBenefitLabels(q);
-  const visibleFeatureLabels = quotationFeatureList(q);
-  visibleFeatureLabels.forEach(label=>rows.push([String(no++),short(label,64),'1','Included','RM0.00']));
   doc.autoTable({
     startY:y,margin:{left,right:14},theme:'grid',pageBreak:'avoid',rowPageBreak:'avoid',
     head:[['No','Description','Qty','Unit Price','Amount']],body:rows,
@@ -1710,6 +1709,7 @@ function buildQuotationPDF(q){
 
   // Quotation summary mirrors the invoice payment summary.
   y=Math.max(doc.lastAutoTable.finalY+5,174);
+  if(y>235){ doc.addPage(); y=20; }
   doc.setFont('helvetica','bold');doc.setFontSize(8.8);doc.text('QUOTATION SUMMARY',right,y,{align:'right'});y+=4;
   const summary=[['Package',rmVal(packagePrice)],['Pakej Tambahan',rmVal(addOnPrice)],['Transportation',rmVal(transport)]];
   if(discount>0)summary.push(['Discount','-'+rmVal(discount)]);
@@ -1724,6 +1724,7 @@ function buildQuotationPDF(q){
 
   // Bottom payment and terms cards.
   y=Math.max(doc.lastAutoTable.finalY+7,216);const bottomBoxH=43;
+  if(y+bottomBoxH>275){ doc.addPage(); y=20; }
   doc.setFillColor(...soft);doc.roundedRect(left,y,86,bottomBoxH,2.5,2.5,'F');doc.roundedRect(110,y,86,bottomBoxH,2.5,2.5,'F');
   doc.setDrawColor(...line);doc.roundedRect(left,y,86,bottomBoxH,2.5,2.5,'S');doc.roundedRect(110,y,86,bottomBoxH,2.5,2.5,'S');
   section('Payment Details',left+4,y+7,76);section('Terms & Conditions',114,y+7,76);
@@ -1734,7 +1735,6 @@ function buildQuotationPDF(q){
   const terms=['• Deposit required to confirm booking.','• Full payment before event.','• Artwork approval 3 days before event.','• Overtime is chargeable.','• Prices quoted in MYR.'];
   doc.setFont('helvetica','normal');doc.setFontSize(7.7);doc.text(terms,114,y+16,{lineHeightFactor:1.15});
   doc.setFont('helvetica','italic');doc.setFontSize(8);doc.text('This quotation is computer generated and does not require a signature.',105,283,{align:'center'});
-  while(doc.getNumberOfPages&&doc.getNumberOfPages()>1)doc.deletePage(doc.getNumberOfPages());
   return doc;
 }
 
@@ -1759,7 +1759,7 @@ function buildBookingSummaryPDF(b){
   doc.autoTable({ startY:y, theme:'grid', headStyles:{fillColor:[28,24,21],textColor:[239,228,196],fontSize:9},
     styles:{fontSize:9,cellPadding:3}, margin:{left:16,right:16},
     head:[['Item','Detail']],
-    body:[['Package', b.pakej||'—'],['Photobooth Sets', Math.max(1, Math.floor(num(b.photoboothSets)||1))],['Package Description', quotationFeatureList(b).join('\n')||'None'],['Backdrop', b.backdrop||'—'],['Pakej Tambahan', b.pakejTambahan||'N/A'],['Pakej Tambahan Price', rm(b.pakejTambahanPrice)],
+    body:[['Package', b.pakej||'—'],['Photobooth Sets', Math.max(1, Math.floor(num(b.photoboothSets)||1))],['Package Description', numberedPackageDescription(b)||'None'],['Backdrop', b.backdrop||'—'],['Pakej Tambahan', b.pakejTambahan||'N/A'],['Pakej Tambahan Price', rm(b.pakejTambahanPrice)],
       ['Transportation Charges', rm(b.transportCharges)]],
   });
   y = doc.lastAutoTable.finalY + 8;
@@ -1928,11 +1928,11 @@ function buildInvoicePDF(b){
 
   const photoboothSets = Math.max(1, Math.floor(num(b.photoboothSets) || 1));
   const unitServiceAmount = serviceAmount / photoboothSets;
+  const packageDescription = [b.pakej || 'Premium Photobooth Package', numberedPackageDescription(b)].filter(Boolean).join('\n\n');
   const rows = [
-    ['1', short(b.pakej || 'Premium Photobooth Package', 64), String(photoboothSets), rmVal(unitServiceAmount), rmVal(serviceAmount)],
+    ['1', packageDescription, String(photoboothSets), rmVal(unitServiceAmount), rmVal(serviceAmount)],
   ];
   if(transport > 0){ rows.push(['2','Transportation','1',rmVal(transport),rmVal(transport)]); }
-  packageBenefitLabels(b).forEach(label => rows.push(['', short(label, 64), '1', 'Included', 'RM0.00']));
   if((b.pakejTambahan || '').trim() && (b.pakejTambahan || '').trim().toUpperCase() !== 'N/A'){
     rows.push(['', short(b.pakejTambahan, 64), '1', addOnPrice>0?rmVal(addOnPrice):'Included', addOnPrice>0?rmVal(addOnPrice):'RM0.00']);
   }
@@ -1959,6 +1959,7 @@ function buildInvoicePDF(b){
 
   // ================= PAYMENT SUMMARY =================
   y = Math.max(doc.lastAutoTable.finalY + 5, 164);
+  if(y>235){ doc.addPage(); y=20; }
   doc.setTextColor(...black);
   doc.setFont('helvetica','bold');
   doc.setFontSize(8.8);
@@ -1994,6 +1995,7 @@ function buildInvoicePDF(b){
   // ================= PAYMENT DETAILS + TERMS =================
   y = Math.max(doc.lastAutoTable.finalY + 7, 210);
   const bottomBoxH = 43;
+  if(y+bottomBoxH>275){ doc.addPage(); y=20; }
   doc.setFillColor(...soft);
   doc.roundedRect(left, y, 86, bottomBoxH, 2.5, 2.5, 'F');
   doc.roundedRect(110, y, 86, bottomBoxH, 2.5, 2.5, 'F');
@@ -2043,10 +2045,6 @@ function buildInvoicePDF(b){
   doc.setFontSize(8);
   doc.text('This invoice is computer generated and does not require a signature.', pageW/2, 283, {align:'center'});
 
-  // Hard guard: keep active page as page 1 if jsPDF accidentally creates blank overflow page.
-  while(doc.getNumberOfPages && doc.getNumberOfPages() > 1){
-    doc.deletePage(doc.getNumberOfPages());
-  }
 
   return doc;
 }
