@@ -1718,7 +1718,7 @@ function buildQuotationPDF(q){
   if(addOnPrice>0||String(q.addOn||'').trim())rows.push([String(no++),short(q.addOn||'Add-On',64),'1',addOnPrice>0?rmVal(addOnPrice):'Included',addOnPrice>0?rmVal(addOnPrice):'RM0.00']);
   if(transport>0)rows.push([String(no++),'Transportation','1',rmVal(transport),rmVal(transport)]);
   doc.autoTable({
-    startY:y,margin:{left,right:14},theme:'grid',pageBreak:'avoid',rowPageBreak:'avoid',
+    startY:y,margin:{left,right:14},theme:'grid',rowPageBreak:'avoid',
     head:[['No','Description','Qty','Unit Price','Amount']],body:rows,
     headStyles:{fillColor:black,textColor:white,fontStyle:'bold',fontSize:8.3,halign:'center',cellPadding:1.9},
     styles:{fontSize:8,fontStyle:'normal',cellPadding:1.7,lineColor:line,lineWidth:.25,textColor:text,overflow:'linebreak',minCellHeight:5.4},
@@ -1972,7 +1972,6 @@ function buildInvoicePDF(b){
     startY:y,
     margin:{left:left,right:14},
     theme:'grid',
-    pageBreak:'avoid',
     rowPageBreak:'avoid',
     head:[['No','Description','Qty','Unit Price','Amount']],
     body:rows,
