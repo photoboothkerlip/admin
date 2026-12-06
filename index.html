@@ -1104,7 +1104,6 @@ function normaliseEventType(type=''){
 function eligiblePackageBenefits(obj={}){
   const eventType = normaliseEventType(obj.jenisEvent || obj.eventType || '');
   const packageType = String(obj.packageType || obj.pakej || '').toUpperCase();
-  const hours = detectPackageHours(obj);
   const photoboothSets = Math.max(1, Math.floor(num(obj.photoboothSets) || 1));
   const benefits = [];
 
@@ -1112,8 +1111,7 @@ function eligiblePackageBenefits(obj={}){
   const isCombo = packageType.includes('COMBO');
 
   // 360 Spinbooth-only packages do not receive automatic freebies.
-  // Photobooth and Combo packages become eligible from 4 hours onward.
-  if((!isPurePhotobooth && !isCombo) || hours < 4){
+  if(!isPurePhotobooth && !isCombo){
     return benefits;
   }
 
@@ -1123,7 +1121,7 @@ function eligiblePackageBenefits(obj={}){
   const keychainQty = selectedKeychainQty || (isCombo ? 100 : 100 * photoboothSets);
   benefits.push({ key:'keychain', quantity:keychainQty, label:`FREE ${keychainQty} PCS KEYCHAIN` });
 
-  // Wedding photobooth only: 4 hours and above receive free guest book.
+  // Wedding photobooth packages receive a free guest book.
   // Combo and company bookings do not receive an automatic guest book.
   if(isPurePhotobooth && eventType === 'WEDDING'){
     benefits.push({ key:'guestbook', label:'FREE PREMIUM GUEST BOOK' });
