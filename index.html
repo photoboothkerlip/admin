@@ -1160,9 +1160,6 @@ function packageDescriptionLabels(record){
   const selected = Array.isArray(record.packageDescriptionItems) ? record.packageDescriptionItems : packageDescriptionOptions(record);
   return selected.map(label => label === 'Premium Fabric Backdrop' ? record.backdrop || label : label);
 }
-function numberedPackageDescription(record){
-  return quotationFeatureList(record).map((label,index) => `${index+1}. ${label}`).join('\n');
-}
 function quotationFeatureList(q={}){
   return [...packageDescriptionLabels(q), ...packageBenefitLabels(q)];
 }
@@ -1694,8 +1691,8 @@ function buildQuotationPDF(q){
   const rows=[];let no=1;
   const quoteDays=Math.max(1,Math.floor(num(q.numberOfDays)||1));
   const serviceDescription=String(q.eventScheduleDescription||generateEventScheduleDescription(q)||q.pakej||'Premium Photobooth Package').trim();
-  const packageDescription = [serviceDescription, numberedPackageDescription(q)].filter(Boolean).join('\n\n');
-  rows.push([String(no++),packageDescription,`${quoteDays} day${quoteDays===1?'':'s'}`,rmVal(packagePrice/quoteDays),rmVal(packagePrice)]);
+  rows.push([String(no++),serviceDescription,`${quoteDays} day${quoteDays===1?'':'s'}`,rmVal(packagePrice/quoteDays),rmVal(packagePrice)]);
+  quotationFeatureList(q).forEach(label => rows.push([String(no++),label,'1','Included','RM0.00']));
   if(addOnPrice>0||String(q.addOn||'').trim())rows.push([String(no++),short(q.addOn||'Add-On',64),'1',addOnPrice>0?rmVal(addOnPrice):'Included',addOnPrice>0?rmVal(addOnPrice):'RM0.00']);
   if(transport>0)rows.push([String(no++),'Transportation','1',rmVal(transport),rmVal(transport)]);
   doc.autoTable({
@@ -1758,9 +1755,17 @@ function buildBookingSummaryPDF(b){
   y = docSectionTitle(doc,'Package Details',y);
   doc.autoTable({ startY:y, theme:'grid', headStyles:{fillColor:[28,24,21],textColor:[239,228,196],fontSize:9},
     styles:{fontSize:9,cellPadding:3}, margin:{left:16,right:16},
-    head:[['Item','Detail']],
-    body:[['Package', b.pakej||'—'],['Photobooth Sets', Math.max(1, Math.floor(num(b.photoboothSets)||1))],['Package Description', numberedPackageDescription(b)||'None'],['Backdrop', b.backdrop||'—'],['Pakej Tambahan', b.pakejTambahan||'N/A'],['Pakej Tambahan Price', rm(b.pakejTambahanPrice)],
-      ['Transportation Charges', rm(b.transportCharges)]],
+    head:[['No','Item','Detail']],
+    columnStyles:{0:{cellWidth:12,halign:'center'}},
+    body:[
+      ['1','Package', b.pakej||'—'],
+      ...quotationFeatureList(b).map((label,index) => [String(index+2),label,'Included']),
+      ['','Photobooth Sets', Math.max(1, Math.floor(num(b.photoboothSets)||1))],
+      ['','Backdrop', b.backdrop||'—'],
+      ['','Pakej Tambahan', b.pakejTambahan||'N/A'],
+      ['','Pakej Tambahan Price', rm(b.pakejTambahanPrice)],
+      ['','Transportation Charges', rm(b.transportCharges)],
+    ],
   });
   y = doc.lastAutoTable.finalY + 8;
   y = docSectionTitle(doc,'Payment Summary',y);
@@ -1928,13 +1933,13 @@ function buildInvoicePDF(b){
 
   const photoboothSets = Math.max(1, Math.floor(num(b.photoboothSets) || 1));
   const unitServiceAmount = serviceAmount / photoboothSets;
-  const packageDescription = [b.pakej || 'Premium Photobooth Package', numberedPackageDescription(b)].filter(Boolean).join('\n\n');
   const rows = [
-    ['1', packageDescription, String(photoboothSets), rmVal(unitServiceAmount), rmVal(serviceAmount)],
+    ['1', b.pakej || 'Premium Photobooth Package', String(photoboothSets), rmVal(unitServiceAmount), rmVal(serviceAmount)],
   ];
-  if(transport > 0){ rows.push(['2','Transportation','1',rmVal(transport),rmVal(transport)]); }
+  quotationFeatureList(b).forEach(label => rows.push([String(rows.length+1),label,'1','Included','RM0.00']));
+  if(transport > 0){ rows.push([String(rows.length+1),'Transportation','1',rmVal(transport),rmVal(transport)]); }
   if((b.pakejTambahan || '').trim() && (b.pakejTambahan || '').trim().toUpperCase() !== 'N/A'){
-    rows.push(['', short(b.pakejTambahan, 64), '1', addOnPrice>0?rmVal(addOnPrice):'Included', addOnPrice>0?rmVal(addOnPrice):'RM0.00']);
+    rows.push([String(rows.length+1), short(b.pakejTambahan, 64), '1', addOnPrice>0?rmVal(addOnPrice):'Included', addOnPrice>0?rmVal(addOnPrice):'RM0.00']);
   }
 
   doc.autoTable({
