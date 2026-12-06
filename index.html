@@ -1101,7 +1101,7 @@ function detectPackageHours(obj={}){
 function normaliseEventType(type=''){
   return String(type || '').trim().toUpperCase();
 }
-function getAutoPackageBenefits(obj={}){
+function eligiblePackageBenefits(obj={}){
   const eventType = normaliseEventType(obj.jenisEvent || obj.eventType || '');
   const packageType = String(obj.packageType || obj.pakej || '').toUpperCase();
   const hours = detectPackageHours(obj);
@@ -1130,6 +1130,9 @@ function getAutoPackageBenefits(obj={}){
   }
 
   return benefits;
+}
+function getAutoPackageBenefits(obj={}){
+  return eligiblePackageBenefits(obj).filter(benefit => !obj.excludedPackageBenefits?.includes(benefit.key));
 }
 function packageBenefitLabels(obj={}){
   return getAutoPackageBenefits(obj).map(x=>x.label);
@@ -3301,6 +3304,7 @@ function attachGlobalEvents(){
     const nb = { ...emptyBooking(), namaClient:q.namaClient, noHpClient:q.noHpClient, tarikhEvent:q.tarikhEvent, eventEndDate:q.eventEndDate||q.tarikhEvent, eventStartTime:q.eventStartTime||'', eventEndTime:q.eventEndTime||'',
       lokasiEvent:q.lokasiEvent, waktuEvent:eventTimeRange(q), jenisEvent:q.jenisEvent, buyerCompany:q.buyerCompany||'', buyerEmail:q.buyerEmail||'', packageType:q.packageType || 'PHOTOBOOTH', pakej:q.pakej || buildPackageName(q.packageType, q.packageHours), packageHours:q.packageHours || detectPackageHours(q), numberOfDays:Math.max(1,Math.floor(num(q.numberOfDays)||1)), photoboothSets:Math.max(1,Math.floor(num(q.photoboothSets)||1)), freeKeychainQty:String(q.freeKeychainQty||'100'), backdrop:q.backdrop,
       packageDescriptionItems:q.packageDescriptionItems ?? packageDescriptionOptions(q),
+      excludedPackageBenefits:q.excludedPackageBenefits ?? [],
       pakejTambahan:q.addOn||'N/A', pakejTambahanPrice:q.addOnPrice||0, transportCharges:q.transportCharges, jumlahKeseluruhan:quotationGrandTotal(q),
       bayaranDeposit:q.depositRequired, paymentStatus: num(q.depositRequired)>0?'Deposit Paid':'Unpaid',
       bookingStatus:'Pending', quotationRef:q.quotationNumber, _isNew:true };
@@ -3344,10 +3348,21 @@ function attachGlobalEvents(){
   const autoFreeItems = $('auto-free-items');
   const description = $('package-description-items');
   if(packageTypeSelect && packageHoursSelect && packageNameInput && State.formModal && (State.formModal.type === 'booking' || State.formModal.type === 'quotation')){
+    const excludedBenefits = new Set(State.formModal.data.excludedPackageBenefits || []);
+    const saveExcludedBenefits = () => {
+      autoFreeItems.dataset.excludedBenefits = JSON.stringify([...excludedBenefits]);
+    };
+    saveExcludedBenefits();
+    autoFreeItems.onchange = ({target}) => {
+      if(target.checked) excludedBenefits.delete(target.value);
+      else excludedBenefits.add(target.value);
+      saveExcludedBenefits();
+    };
     const refreshBenefits = () => {
       const preview = {...State.formModal.data, jenisEvent:$('ff-jenisEvent')?.value ?? State.formModal.data.jenisEvent, packageType:packageTypeSelect.value, packageHours:packageHoursSelect.value, photoboothSets:photoboothSetsInput ? photoboothSetsInput.value : 1, freeKeychainQty:freeKeychainQtyInput ? freeKeychainQtyInput.value : State.formModal.data.freeKeychainQty};
-      autoFreeItems.innerHTML = packageBenefitLabels(preview).map(label =>
-        '<label><input type="checkbox" checked disabled> ' + esc(label) + ' <small>(Automatic)</small></label>'
+      autoFreeItems.innerHTML = eligiblePackageBenefits(preview).map(({key,label}) =>
+        '<label><input type="checkbox" value="' + esc(key) + '"' +
+        (excludedBenefits.has(key) ? '' : ' checked') + '> ' + esc(label) + '</label>'
       ).join('');
     };
     const refreshPackageName = () => {
@@ -3574,7 +3589,10 @@ function submitForm(e){
   const { type, data } = State.formModal;
   const meta = type==='booking'?BOOKING_FIELDS:type==='quotation'?QUOTATION_FIELDS:type==='staff'?STAFF_FIELDS:type==='staffInfo'?STAFF_INFO_FIELDS:EXPENSE_FIELDS;
   const out = { ...data };
-  if($('package-description-items')) out.packageDescriptionItems = checkedPackageDescription();
+  if($('package-description-items')){
+    out.packageDescriptionItems = checkedPackageDescription();
+    out.excludedPackageBenefits = JSON.parse($('auto-free-items').dataset.excludedBenefits || '[]');
+  }
   meta.forEach(([key,label,t]) => { const el = $('ff-'+key); if(el) out[key] = normaliseInputValue(key, t, el.value); });
 
   if(type==='booking'){
