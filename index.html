@@ -1675,8 +1675,8 @@ function buildQuotationPDF(q){
   };
   const info=(label,value,x,y,w=70)=>{
     doc.setTextColor(...text);doc.setFont('helvetica','bold');doc.setFontSize(6.9);doc.text(label.toUpperCase(),x,y);
-    doc.setFontSize(8);const lines=split(value,w).slice(0,2);doc.text(lines,x,y+4);
-    return y+9.7+(lines.length>1?3:0);
+    doc.setFontSize(8);const lines=split(value,w).slice(0,2);doc.text(lines,x,y+2.8);
+    return y+7.4+(lines.length>1?2.7:0);
   };
 
   // Header follows the approved invoice structure.
@@ -1696,7 +1696,7 @@ function buildQuotationPDF(q){
   // Client and event cards.
   const isCompanyEvent=String(q.jenisEvent||'').trim().toUpperCase()==='COMPANY';
   const eventContact = [q.namaCP, q.noHpCP].filter(Boolean).join(' • ');
-  const boxY=63,boxH=Math.max(isCompanyEvent ? 62 : 56, eventContact ? 79 : 0),colW=87,rightBoxX=110;
+  const boxY=63,boxH=(isCompanyEvent || eventContact ? 65 : 56),colW=87,rightBoxX=110;
   doc.setFillColor(...soft);doc.roundedRect(left,boxY,colW,boxH,2.8,2.8,'F');doc.roundedRect(rightBoxX,boxY,colW,boxH,2.8,2.8,'F');
   doc.setDrawColor(...line);doc.setLineWidth(.25);doc.roundedRect(left,boxY,colW,boxH,2.8,2.8,'S');doc.roundedRect(rightBoxX,boxY,colW,boxH,2.8,2.8,'S');
   section('Quote To',left+4,boxY+7,colW-8);section('Event Details',rightBoxX+4,boxY+7,colW-8);
@@ -1705,7 +1705,7 @@ function buildQuotationPDF(q){
   if(isCompanyEvent)ly=info('Company Name',q.buyerCompany,left+4,ly,colW-8);
   ly=info('Phone',q.noHpClient,left+4,ly,colW-8);ly=info('Email',q.buyerEmail,left+4,ly,colW-8);ly=info('TIN',q.buyerTin,left+4,ly,colW-8);
   let ry=boxY+14.2;
-  ry=info('Quotation No',quoteNo,rightBoxX+4,ry,colW-8);ry=info('Event',q.jenisEvent,rightBoxX+4,ry,colW-8);
+  ry=info('Event',q.jenisEvent,rightBoxX+4,ry,colW-8);
   ry=info('Date / Time',eventDateRange(q)+' • '+eventTimeRange(q)+' • '+Math.max(1,Math.floor(num(q.numberOfDays)||1))+' DAY(S)',rightBoxX+4,ry,colW-8);
   ry=info('Venue',q.lokasiEvent,rightBoxX+4,ry,colW-8);ry=info('Package',[q.pakej, `${photoboothSets} set${photoboothSets===1?'':'s'}`].filter(Boolean).join(' • '),rightBoxX+4,ry,colW-8);
   if(eventContact) info('Contact',eventContact,rightBoxX+4,ry,colW-8);
@@ -1719,33 +1719,55 @@ function buildQuotationPDF(q){
   quotationFeatureList(q).forEach(label => rows.push([String(no++),label,'1','Included','RM0.00']));
   if(addOnPrice>0||String(q.addOn||'').trim())rows.push([String(no++),short(q.addOn||'Add-On',64),'1',addOnPrice>0?rmVal(addOnPrice):'Included',addOnPrice>0?rmVal(addOnPrice):'RM0.00']);
   if(transport>0)rows.push([String(no++),'Transportation','1',rmVal(transport),rmVal(transport)]);
-  doc.autoTable({
-    startY:y,margin:{left,right:14},theme:'grid',rowPageBreak:'avoid',
-    head:[['No','Description','Qty','Unit Price','Amount']],body:rows,
-    headStyles:{fillColor:black,textColor:white,fontStyle:'bold',fontSize:8.3,halign:'center',cellPadding:1.9},
-    styles:{fontSize:8,fontStyle:'normal',cellPadding:1.7,lineColor:line,lineWidth:.25,textColor:text,overflow:'linebreak',minCellHeight:5.4},
-    alternateRowStyles:{fillColor:soft},
-    columnStyles:{0:{cellWidth:12,halign:'center'},1:{cellWidth:97,fontStyle:'bold'},2:{cellWidth:18,halign:'center'},3:{cellWidth:30,halign:'right'},4:{cellWidth:25,halign:'right',fontStyle:'bold'}}
+  // Measure wrapped cell text first so the services fit above the fixed summary.
+  const widths=[12,97,18,30,25];
+  const tableRows=[['No','Description','Qty','Unit Price','Amount'],...rows];
+  const layout=tableRows.map((row,index)=>{
+    const cells=row.map((value,column)=>{
+      doc.setFont('helvetica',index===0||column===1||column===4?'bold':'normal');
+      doc.setFontSize(8);
+      return doc.splitTextToSize(String(value),widths[column]-4);
+    });
+    return {cells,height:Math.max(...cells.map(lines=>lines.length))*3.25+1.8};
+  });
+  const tableHeight=layout.reduce((height,row)=>height+row.height,0);
+  const scale=Math.min(1,(197-y)/tableHeight);
+  layout.forEach(({cells,height},index)=>{
+    height*=scale;
+    doc.setFillColor(...(index===0?black:index%2?white:soft));
+    doc.setDrawColor(...line);doc.setLineWidth(.18);
+    let x=left;
+    cells.forEach((lines,column)=>{
+      const width=widths[column];
+      doc.rect(x,y,width,height,'FD');
+      doc.setTextColor(...(index===0?white:text));
+      doc.setFont('helvetica',index===0||column===1||column===4?'bold':'normal');
+      doc.setFontSize(8*scale);
+      const align=column===1?'left':column<3?'center':'right';
+      const tx=align==='left'?x+2:align==='center'?x+width/2:x+width-2;
+      doc.text(lines,tx,y+2.9*scale,{align,lineHeightFactor:1.15});
+      x+=width;
+    });
+    y+=height;
   });
 
-  // Quotation summary mirrors the invoice payment summary.
-  y=Math.max(doc.lastAutoTable.finalY+5,174);
-  if(y>235){ doc.addPage(); y=20; }
-  doc.setFont('helvetica','bold');doc.setFontSize(8.8);doc.text('QUOTATION SUMMARY',right,y,{align:'right'});y+=4;
   const summary=[['Package',rmVal(packagePrice)],['Pakej Tambahan',rmVal(addOnPrice)],['Transportation',rmVal(transport)]];
   if(discount>0)summary.push(['Discount','-'+rmVal(discount)]);
   if(sst>0)summary.push([`SST (${num(q.sstPercent)}%)`,rmVal(sst)]);
   summary.push(['TOTAL PRICE',rmVal(total)]);
-  doc.autoTable({
-    startY:y,margin:{left:112,right:14},theme:'plain',pageBreak:'avoid',rowPageBreak:'avoid',body:summary,
-    styles:{fontSize:8.2,fontStyle:'bold',cellPadding:{top:1.5,right:2,bottom:1.5,left:2},lineColor:line,lineWidth:.18,textColor:text},
-    columnStyles:{0:{cellWidth:45,fontStyle:'bold'},1:{cellWidth:39,halign:'right',fontStyle:'bold'}},
-    didParseCell(data){if(data.row.index===summary.length-1){data.cell.styles.fillColor=black;data.cell.styles.textColor=white;data.cell.styles.fontSize=9.1;data.cell.styles.cellPadding={top:2,right:2,bottom:2,left:2};}}
+  doc.setTextColor(...black);doc.setFont('helvetica','bold');doc.setFontSize(8.8);
+  doc.text('QUOTATION SUMMARY',right,202,{align:'right'});
+  summary.forEach(([label,amount],index)=>{
+    const rowY=207+index*4.7;
+    const isTotal=index===summary.length-1;
+    if(isTotal){
+      doc.setFillColor(...black);doc.rect(112,rowY-3.4,84,4.7,'F');
+    }
+    doc.setTextColor(...(isTotal?white:black));doc.setFontSize(isTotal?9:8);
+    doc.text(label,114,rowY);doc.text(amount,right-2,rowY,{align:'right'});
   });
 
-  // Bottom payment and terms cards.
-  y=Math.max(doc.lastAutoTable.finalY+7,216);const bottomBoxH=43;
-  if(y+bottomBoxH>275){ doc.addPage(); y=20; }
+  y=236;const bottomBoxH=42;
   doc.setFillColor(...soft);doc.roundedRect(left,y,86,bottomBoxH,2.5,2.5,'F');doc.roundedRect(110,y,86,bottomBoxH,2.5,2.5,'F');
   doc.setDrawColor(...line);doc.roundedRect(left,y,86,bottomBoxH,2.5,2.5,'S');doc.roundedRect(110,y,86,bottomBoxH,2.5,2.5,'S');
   section('Payment Details',left+4,y+7,76);section('Terms & Conditions',114,y+7,76);
