@@ -1762,9 +1762,11 @@ function buildQuotationPDF(q){
   summary.forEach(([label,amount],index)=>{
     const rowY=207+index*4.7;
     const isTotal=index===summary.length-1;
-    if(isTotal){
-      doc.setFillColor(...black);doc.rect(112,rowY-3.4,84,4.7,'F');
-    }
+    doc.setFillColor(...(isTotal?black:index%2?soft:white));
+    doc.setDrawColor(...(isTotal?black:line));
+    doc.setLineWidth(.18);
+    doc.rect(112,rowY-3.4,54,4.7,'FD');
+    doc.rect(166,rowY-3.4,right-166,4.7,'FD');
     doc.setTextColor(...(isTotal?white:black));doc.setFontSize(isTotal?9:8);
     doc.text(label,114,rowY);doc.text(amount,right-2,rowY,{align:'right'});
   });
