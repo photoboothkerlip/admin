@@ -1734,11 +1734,13 @@ function buildQuotationPDF(q){
   const scale=Math.min(1,(197-y)/tableHeight);
   layout.forEach(({cells,height},index)=>{
     height*=scale;
-    doc.setFillColor(...(index===0?black:index%2?white:soft));
+    const background = index === 0 ? black : index % 2 ? white : soft;
     doc.setDrawColor(...line);doc.setLineWidth(.18);
     let x=left;
     cells.forEach((lines,column)=>{
       const width=widths[column];
+      // PDF text draws with a fill colour, so reset it before each cell background.
+      doc.setFillColor(...background);
       doc.rect(x,y,width,height,'FD');
       doc.setTextColor(...(index===0?white:text));
       doc.setFont('helvetica',index===0||column===1||column===4?'bold':'normal');
